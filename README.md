@@ -4,7 +4,7 @@ A modern take on the classic Snake game, built with plain HTML, CSS and JavaScri
 
 ## Play
 
-Open `Snake game/index.html` in a browser.
+Open `index.html` in a browser.
 
 - **Arrow keys / WASD** to steer, or **swipe** on touch screens
 - **Space / Escape / P** to pause and resume
