@@ -1,22 +1,25 @@
-# snake-game
+# Snake Game
 
-A modern take on the classic Snake game, built with plain HTML, CSS and JavaScript on `<canvas>`.
+A modern take on the classic Snake game, built with plain HTML, CSS and JavaScript on `<canvas>`. Steer the snake around the board, eat apples to grow longer, and avoid the walls and your own tail.
 
-## Play
+## Play it live
 
-Open `index.html` in a browser.
+**Live demo:** [Play Snake](https://amminn.github.io/snake-game/)
 
-- **Arrow keys / WASD** to steer, or **swipe** on touch screens
-- **Space / Escape / P** to pause and resume
-- Pick a difficulty at the top: **Easy**, **Medium** or **Hard**
-- Eat apples to grow longer and speed up. Don't hit the walls or yourself.
+You can also run it locally: open `index.html` in any modern browser.
 
 ## Features
 
-- Difficulty levels change the starting speed and acceleration, each with its own best score
-- Smooth 60fps movement - the snake glides continuously instead of jumping cell by cell
-- A proper snake head with eyes that follow the direction of travel, occasional tongue flicks, and a rounded glowing body
-- Glowing apple with a pulse, particle bursts when eaten, and a subtle animated feel
-- Score and best score (saved in `localStorage` when available)
-- Pause, game over and board-cleared states, keyboard and touch controls
-- Responsive dark UI with high-DPI canvas rendering
+- **Smooth 60fps movement** — the snake glides continuously along its path instead of jumping square by square.
+- **A proper snake head** — eyes that follow your direction, the occasional tongue flick, and a rounded glowing body.
+- **Juicy feedback** — a pulsing apple, particle bursts when eating, and a short screen shake on game over.
+- **Three difficulties** — Easy, Medium and Hard change the starting speed and acceleration, each with its own best score.
+- **Score tracking** — your best score is saved locally in the browser.
+- **Polished UI** — ready, pause, game-over and board-cleared screens in a responsive dark layout.
+- **Play anywhere** — arrows/WASD or swipe on touch screens; the game pauses automatically when you leave the tab.
+
+## Controls
+
+- **Arrow keys / WASD** — steer
+- **Space / Escape / P** — pause or resume
+- **Swipe** — steer on touch screens
