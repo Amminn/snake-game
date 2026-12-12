@@ -9,12 +9,14 @@
 </head>
 <body>
     <main class="game">
+        <!-- Difficulty selector -->
         <div class="levels" role="group" aria-label="Difficulty">
             <button class="level" data-level="easy" type="button">Easy</button>
             <button class="level" data-level="medium" type="button">Medium</button>
             <button class="level" data-level="hard" type="button">Hard</button>
         </div>
 
+        <!-- Brand, live score and pause control -->
         <header class="hud">
             <h1 class="brand">SNAKE</h1>
             <div class="stats">
@@ -35,6 +37,7 @@
             </button>
         </header>
 
+        <!-- Game board with the ready / paused / game-over overlay -->
         <div class="stage">
             <canvas id="game" aria-label="Snake game board"></canvas>
 

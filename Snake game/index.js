@@ -1,3 +1,16 @@
+/*
+ * Snake - a small canvas game rendered at 60fps.
+ *
+ * Coordinates are measured in grid cells, not pixels: the board is GRID x GRID
+ * cells, so cell (x, y) covers x..x+1 by y..y+1. The head moves continuously in
+ * these cell units and leaves a trail behind it. The body is drawn by sampling
+ * that trail at fixed distances behind the head, which is what makes the
+ * movement glide instead of jumping from square to square.
+ *
+ * Game states: 'ready' -> 'running' <-> 'paused' -> 'over' -> 'ready' ...
+ */
+
+// Grab all the elements we need once, up front.
 const canvas = document.getElementById('game')
 const ctx = canvas.getContext('2d')
 const overlay = document.getElementById('overlay')
@@ -10,30 +23,45 @@ const scoreDisplay = document.getElementById('score')
 const bestDisplay = document.getElementById('best')
 const levelButtons = [...document.querySelectorAll('.level')]
 
+// The playfield is GRID x GRID cells.
 const GRID = 20
+// The snake starts with this many cells of body.
 const START_LENGTH = 4
+// Difficulty settings. Speeds are in cells per second.
 const LEVELS = {
     easy: { startSpeed: 4.5, speedStep: 0.15, maxSpeed: 8 },
     medium: { startSpeed: 6.5, speedStep: 0.25, maxSpeed: 13 },
     hard: { startSpeed: 9, speedStep: 0.4, maxSpeed: 17 }
 }
 
+// Canvas size in CSS pixels and the size of one cell in pixels. Both are
+// recalculated by resize() whenever the board changes size.
 let boardPx = 560
 let CELL = boardPx / GRID
+// Gradients are cached here because creating them every frame is wasteful.
 let backgroundGradient = null
 let bodyGradient = null
 
+// Current game state and score data.
 let currentLevel = 'medium'
 let state = 'ready' // 'ready' | 'running' | 'paused' | 'over'
 let score = 0
 let best = 0
+// The snake: head position, heading, body length, speed and the trail of
+// points it has travelled through (see the trail helpers below).
 let snake = null
+// The apple position. Apples sit in the middle of a cell, hence the .5 values.
 let apple = { x: 10.5, y: 10.5 }
+// Short-lived particles created when an apple is eaten.
 let particles = []
+// Strength of the screen shake after a game over (0 means no shake).
 let shake = 0
+// True when the last run beat this level's best score.
 let beatBest = false
+// Timestamp of the previous animation frame, used to compute a frame's dt.
 let lastTimestamp = 0
 
+// Restore the last selected level and its best score, if local storage works.
 try {
     const savedLevel = localStorage.getItem('snake-level')
     if (savedLevel && LEVELS[savedLevel]) currentLevel = savedLevel
@@ -43,10 +71,12 @@ try {
 
 best = loadBest(currentLevel)
 
+// Settings for the currently selected difficulty.
 function levelConfig() {
     return LEVELS[currentLevel]
 }
 
+// Best scores are stored separately for each difficulty.
 function loadBest(level) {
     try {
         return Number(localStorage.getItem('snake-best-' + level)) || 0
@@ -65,18 +95,23 @@ function saveBest(level, value) {
 
 /* ---------- Canvas sizing ---------- */
 
+// Match the canvas bitmap to its CSS size (and the device pixel ratio) so the
+// drawing stays crisp on high-DPI screens.
 function resize() {
     const rect = canvas.getBoundingClientRect()
     if (!rect.width) return
 
+    // Cap the ratio: rendering at 4x on phones is expensive and not noticeable.
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5)
     boardPx = rect.width
     CELL = boardPx / GRID
 
     canvas.width = Math.round(boardPx * dpr)
     canvas.height = Math.round(boardPx * dpr)
+    // Draw in CSS pixels from here on; the transform scales for the DPR.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
+    // Soft radial glow behind the grid.
     backgroundGradient = ctx.createRadialGradient(
         boardPx * 0.5, boardPx * 0.32, boardPx * 0.08,
         boardPx * 0.5, boardPx * 0.5, boardPx * 0.78
@@ -84,17 +119,21 @@ function resize() {
     backgroundGradient.addColorStop(0, '#0d1728')
     backgroundGradient.addColorStop(1, '#070b14')
 
+    // Colour ramp used for the snake's body.
     bodyGradient = ctx.createLinearGradient(0, 0, boardPx, boardPx)
     bodyGradient.addColorStop(0, '#7df3c8')
     bodyGradient.addColorStop(0.5, '#34d399')
     bodyGradient.addColorStop(1, '#0ea371')
 }
 
+// Keep the canvas in sync when the stage is resized (window resize, zoom, ...).
 new ResizeObserver(resize).observe(canvas)
 window.addEventListener('resize', resize)
 
 /* ---------- Game setup ---------- */
 
+// Put the game back into its opening state: score 0, snake in the middle,
+// fresh apple, and the ready overlay showing.
 function resetBoard() {
     score = 0
     particles = []
@@ -116,9 +155,14 @@ function resetBoard() {
     showOverlay('ready')
 }
 
+// The trail starts as a straight line behind the head so the snake has a body
+// before the player moves. Each point also stores the distance travelled so
+// far, which lets pointBehind() find a spot at any distance behind the head.
 function seedTrail() {
     const points = []
     const step = 0.25
+
+    // Walk backwards from the head (opposite of dir) and sample points.
     for (let d = snake.length; d > 0.0001; d -= step) {
         points.push({
             x: snake.x - snake.dir.x * d,
@@ -127,6 +171,7 @@ function seedTrail() {
     }
     points.push({ x: snake.x, y: snake.y })
 
+    // Add the cumulative distance from the tail to each point.
     let distance = 0
     points.forEach((point, index) => {
         if (index > 0) {
@@ -137,7 +182,10 @@ function seedTrail() {
     snake.trail = points
 }
 
+// Place a new apple on a random cell the snake is not occupying.
 function spawnApple() {
+    // Cells covered by the snake, stored as "x,y" strings so a Set can compare
+    // them (objects would only be equal by reference).
     const occupied = new Set()
     const addCell = (x, y) => occupied.add(Math.floor(x) + ',' + Math.floor(y))
 
@@ -147,6 +195,7 @@ function spawnApple() {
         addCell(point.x, point.y)
     }
 
+    // Collect every free cell and pick one at random.
     const free = []
     for (let y = 0; y < GRID; y++) {
         for (let x = 0; x < GRID; x++) {
@@ -154,6 +203,7 @@ function spawnApple() {
         }
     }
 
+    // No free cell means the snake filled the whole board.
     if (free.length === 0) {
         winGame()
         return
@@ -164,6 +214,15 @@ function spawnApple() {
 
 /* ---------- Trail helpers ---------- */
 
+/*
+ * The snake is not stored as a list of grid cells: it is stored as a polyline
+ * of the path its head has followed. `snake.trail` runs from the oldest point
+ * to the newest (the head), and each point carries the cumulative distance `d`
+ * from the start of the trail. To draw or test the body we ask for the point
+ * N cells behind the head.
+ */
+
+// Add the head's current position to the trail. Called once per frame.
 function appendTrailPoint() {
     const trail = snake.trail
     const last = trail[trail.length - 1]
@@ -172,6 +231,8 @@ function appendTrailPoint() {
     trail.push({ x: snake.x, y: snake.y, d: last.d + distance })
 }
 
+// Drop trail points that are further back than the snake needs, keeping a
+// little margin so a snake that just grew never runs out of trail.
 function trimTrail() {
     const trail = snake.trail
     const cutoff = trail[trail.length - 1].d - (snake.length + 2.5)
@@ -180,6 +241,8 @@ function trimTrail() {
     if (remove > 0) trail.splice(0, remove)
 }
 
+// Return the point on the trail that is `distance` cells behind the head.
+// It walks backwards through the trail, interpolating inside one segment.
 function pointBehind(distance) {
     const trail = snake.trail
     let remaining = distance
@@ -203,28 +266,38 @@ function pointBehind(distance) {
 
 /* ---------- Update ---------- */
 
+// Advance the game by dt seconds. The main loop keeps dt small and only calls
+// this while the game is actually running.
 function update(dt) {
+    // Move the head along its heading. Distance = speed (cells/s) * time (s).
     snake.x += snake.dir.x * snake.speed * dt
     snake.y += snake.dir.y * snake.speed * dt
 
+    // Store the new position so the body has a path to follow.
     appendTrailPoint()
     trimTrail()
 
+    // The head must stay inside the board.
     if (snake.x < 0.44 || snake.x > GRID - 0.44 || snake.y < 0.44 || snake.y > GRID - 0.44) {
         gameOver()
         return
     }
 
+    // Running into your own body also ends the run.
     if (hitsSelf()) {
         gameOver()
         return
     }
 
+    // Close enough to the apple's centre to eat it.
     if (Math.hypot(snake.x - apple.x, snake.y - apple.y) < 0.62) {
         eatApple()
     }
 }
 
+// Check whether the head has run into the snake's body. The first ~1 cell
+// behind the head is skipped because the neck naturally overlaps there, and a
+// distance test is used so it matches the rounded body, not raw grid cells.
 function hitsSelf() {
     for (let d = 1.1; d <= snake.length; d += 0.3) {
         const point = pointBehind(d)
@@ -233,6 +306,7 @@ function hitsSelf() {
     return false
 }
 
+// Grow the snake, speed it up a little, and put the next apple on the board.
 function eatApple() {
     score++
     snake.length += 1
@@ -243,6 +317,7 @@ function eatApple() {
     spawnApple()
 }
 
+// Throw a short burst of coloured particles from the apple's position.
 function spawnBurst() {
     const cx = apple.x * CELL
     const cy = apple.y * CELL
@@ -264,6 +339,7 @@ function spawnBurst() {
     }
 }
 
+// Move particles, apply a little gravity and drop the ones that faded out.
 function updateParticles(dt) {
     for (let i = particles.length - 1; i >= 0; i--) {
         const particle = particles[i]
@@ -280,6 +356,7 @@ function updateParticles(dt) {
 
 /* ---------- State changes ---------- */
 
+// Start a new game, resume a paused one, or replay after a game over.
 function play() {
     if (state === 'over') resetBoard()
 
@@ -290,6 +367,7 @@ function play() {
     }
 }
 
+// Pause the running game and show the pause overlay.
 function pauseGame() {
     if (state !== 'running') return
     state = 'paused'
@@ -297,6 +375,7 @@ function pauseGame() {
     showOverlay('paused')
 }
 
+// Space / Escape / P: pause while running, otherwise start or resume.
 function togglePause() {
     if (state === 'running') {
         pauseGame()
@@ -305,6 +384,7 @@ function togglePause() {
     }
 }
 
+// End the current run, save the best score and show the game-over card.
 function gameOver() {
     if (state !== 'running') return
     state = 'over'
@@ -319,6 +399,7 @@ function gameOver() {
     showOverlay('over')
 }
 
+// The snake filled the whole board - a perfect game.
 function winGame() {
     state = 'over'
     beatBest = score > best
@@ -331,11 +412,14 @@ function winGame() {
     showOverlay('win')
 }
 
+// Push the score and best score into the HUD.
 function updateScore() {
     scoreDisplay.textContent = score
     bestDisplay.textContent = best
 }
 
+// Keep the pause and difficulty buttons in sync with the current state.
+// Difficulty cannot change mid-run, so the level tabs lock while playing.
 function updateControls() {
     pauseBtn.disabled = state !== 'running'
 
@@ -348,6 +432,7 @@ function updateControls() {
     }
 }
 
+// Switch difficulty. Only allowed before a run starts or after it ends.
 function setLevel(level) {
     if (state === 'running' || state === 'paused') return
     if (!LEVELS[level] || level === currentLevel) return
@@ -370,6 +455,7 @@ function setLevel(level) {
     }
 }
 
+// Fill and show the overlay card for the given game state.
 function showOverlay(kind) {
     overlay.hidden = false
 
@@ -398,6 +484,7 @@ function showOverlay(kind) {
 
 /* ---------- Drawing ---------- */
 
+// Draw one frame: background, grid, game actors and effects.
 function draw(now) {
     ctx.clearRect(0, 0, boardPx, boardPx)
     ctx.fillStyle = backgroundGradient || '#070b14'
@@ -406,12 +493,13 @@ function draw(now) {
     drawGrid()
 
     ctx.save()
+    // Offset the whole scene a little while the game-over shake is active.
     if (shake > 0) {
         const amount = shake * CELL * 0.6
         ctx.translate((Math.random() - 0.5) * amount, (Math.random() - 0.5) * amount)
     }
 
-    // keep the board empty behind the opening overlay
+    // Keep the board empty behind the opening overlay.
     if (state !== 'ready') {
         drawApple(now)
         drawSnake(now)
@@ -420,6 +508,7 @@ function draw(now) {
     ctx.restore()
 }
 
+// Faint reference lines so the player can judge the grid.
 function drawGrid() {
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.055)'
     ctx.lineWidth = 1
@@ -437,9 +526,10 @@ function drawGrid() {
     }
 }
 
+// Draw the body by sampling the trail from tail to head, in pixels.
 function drawSnake(now) {
     const points = []
-    const step = 0.18
+    const step = 0.18 // cells between body samples - smaller means smoother
 
     for (let d = snake.length; d > 0; d -= step) {
         const point = pointBehind(d)
@@ -472,6 +562,8 @@ function drawSnake(now) {
     drawHead(head, now)
 }
 
+// Stroke a smooth curve through the points using quadratic curves between
+// segment midpoints. This rounds off the sharp corners of the snake's path.
 function strokeSmoothPath(points) {
     ctx.beginPath()
     ctx.moveTo(points[0].x, points[0].y)
@@ -487,10 +579,12 @@ function strokeSmoothPath(points) {
     ctx.stroke()
 }
 
+// Draw the head, its eyes, and an occasional tongue flick.
 function drawHead(head, now) {
     const radius = CELL * 0.5
     const dir = snake.dir
 
+    // Glowing circle with a light spot in the top-left for a bit of depth.
     ctx.save()
     ctx.shadowColor = 'rgba(52, 211, 153, 0.75)'
     ctx.shadowBlur = CELL * 0.55
@@ -507,6 +601,8 @@ function drawHead(head, now) {
     ctx.fill()
     ctx.restore()
 
+    // Eyes sit forward of the centre, offset sideways using the perpendicular
+    // of the direction vector (perpendicular of (x, y) is (-y, x)).
     const eyeForward = CELL * 0.13
     const eyeSide = CELL * 0.19
     const eyeRadius = CELL * 0.105
@@ -518,6 +614,7 @@ function drawHead(head, now) {
         const ex = head.x + dir.x * eyeForward + perpX * eyeSide * side
         const ey = head.y + dir.y * eyeForward + perpY * eyeSide * side
 
+        // Dead snake: X eyes.
         if (state === 'over') {
             const size = eyeRadius * 0.8
             ctx.strokeStyle = '#052e1a'
@@ -534,11 +631,13 @@ function drawHead(head, now) {
             continue
         }
 
+        // White of the eye.
         ctx.fillStyle = '#f8fafc'
         ctx.beginPath()
         ctx.arc(ex, ey, eyeRadius, 0, Math.PI * 2)
         ctx.fill()
 
+        // Pupil, pushed slightly toward the direction of travel.
         ctx.fillStyle = '#052e1a'
         ctx.beginPath()
         ctx.arc(
@@ -549,7 +648,7 @@ function drawHead(head, now) {
         ctx.fill()
     }
 
-    // occasional tongue flick
+    // Occasional tongue flick (a sine wave gate that is true for brief moments).
     if (state === 'running' && Math.sin(now * 2.6) > 0.965) {
         const baseX = head.x + dir.x * radius * 0.9
         const baseY = head.y + dir.y * radius * 0.9
@@ -563,6 +662,7 @@ function drawHead(head, now) {
         ctx.beginPath()
         ctx.moveTo(baseX, baseY)
         ctx.lineTo(tipX, tipY)
+        // Forked tip.
         ctx.moveTo(tipX, tipY)
         ctx.lineTo(
             tipX + dir.x * length * 0.35 + perpX * length * 0.25,
@@ -577,6 +677,7 @@ function drawHead(head, now) {
     }
 }
 
+// Glowing apple with a gentle pulse, leaf and highlight.
 function drawApple(now) {
     const cx = apple.x * CELL
     const cy = apple.y * CELL
@@ -599,7 +700,7 @@ function drawApple(now) {
     ctx.fill()
     ctx.restore()
 
-    // leaf
+    // Small leaf on top.
     ctx.save()
     ctx.translate(cx + radius * 0.18, cy - radius * 0.92)
     ctx.rotate(-0.55)
@@ -609,13 +710,14 @@ function drawApple(now) {
     ctx.fill()
     ctx.restore()
 
-    // shine
+    // Shine.
     ctx.fillStyle = 'rgba(255, 255, 255, 0.65)'
     ctx.beginPath()
     ctx.arc(cx - radius * 0.32, cy - radius * 0.34, radius * 0.18, 0, Math.PI * 2)
     ctx.fill()
 }
 
+// Fade each particle out over its lifetime.
 function drawParticles() {
     for (const particle of particles) {
         ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife)
@@ -629,6 +731,8 @@ function drawParticles() {
 
 /* ---------- Input ---------- */
 
+// Change the snake's heading. 180-degree turns are ignored because they would
+// send the head straight into its own neck.
 function setDirection(x, y) {
     if (state !== 'running') return
     if (x === -snake.dir.x && y === -snake.dir.y) return
@@ -636,6 +740,7 @@ function setDirection(x, y) {
     snake.dir.y = y
 }
 
+// Keyboard controls: Space / Escape / P toggle pause, arrows or WASD steer.
 document.addEventListener('keydown', (event) => {
     const key = event.key
 
@@ -645,6 +750,7 @@ document.addEventListener('keydown', (event) => {
         return
     }
 
+    // Translate the pressed key into a direction vector.
     let x = 0
     let y = 0
     if (key === 'ArrowUp' || key === 'w' || key === 'W') y = -1
@@ -653,21 +759,27 @@ document.addEventListener('keydown', (event) => {
     else if (key === 'ArrowRight' || key === 'd' || key === 'D') x = 1
     else return
 
+    // Stop the arrow keys from scrolling the page.
     if (key.startsWith('Arrow')) event.preventDefault()
     setDirection(x, y)
 })
 
+// The big overlay button: Play / Resume / Play again.
 overlayBtn.addEventListener('click', () => {
     play()
     overlayBtn.blur()
 })
 
+// The pause icon in the HUD.
 pauseBtn.addEventListener('click', pauseGame)
 
+// Difficulty tabs.
 for (const button of levelButtons) {
     button.addEventListener('click', () => setLevel(button.dataset.level))
 }
 
+// Swipe support for touch screens (and dragging with a mouse). We remember
+// where the pointer went down, then compare it with where it came up.
 let swipeStart = null
 canvas.addEventListener('pointerdown', (event) => {
     swipeStart = { x: event.clientX, y: event.clientY }
@@ -678,6 +790,7 @@ canvas.addEventListener('pointerup', (event) => {
     const dy = event.clientY - swipeStart.y
     swipeStart = null
 
+    // Ignore taps and tiny movements so accidental clicks do nothing.
     if (state !== 'running' || Math.hypot(dx, dy) < 24) return
     if (Math.abs(dx) > Math.abs(dy)) {
         setDirection(Math.sign(dx), 0)
@@ -689,29 +802,36 @@ canvas.addEventListener('pointercancel', () => {
     swipeStart = null
 })
 
+// Pause automatically if the player switches to another tab.
 document.addEventListener('visibilitychange', () => {
     if (document.hidden && state === 'running') pauseGame()
 })
 
 /* ---------- Main loop ---------- */
 
+// requestAnimationFrame callback. dt is kept in seconds and clamped so that a
+// slow frame or a background tab cannot make the snake teleport across the
+// board when the page becomes active again.
 function frame(timestamp) {
     if (!lastTimestamp) lastTimestamp = timestamp
     const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05)
     lastTimestamp = timestamp
 
+    // Only a running game advances; paused/ready/over screens stay still.
     if (state === 'running') {
         update(dt)
         updateParticles(dt)
     }
 
-    // let the game-over shake die down even while the overlay is showing
+    // Let the game-over shake die down even while the overlay is showing.
     if (shake > 0) shake = Math.max(0, shake - dt * 0.9)
 
+    // Always redraw so the apple pulse and effects keep animating.
     draw(timestamp / 1000)
     requestAnimationFrame(frame)
 }
 
+// Kick everything off.
 resize()
 resetBoard()
 requestAnimationFrame(frame)
