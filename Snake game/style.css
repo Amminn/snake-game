@@ -1,10 +1,24 @@
-html, body{
-    padding: 10;
-    margin: 10;
+html, body {
+    padding: 10px;
+    margin: 10px;
     box-sizing: border-box;
 }
 
-.grid{
+body {
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.hud {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.hud h3 {
+    margin: 0;
+}
+
+.grid {
     display: flex;
     flex-wrap: wrap;
     width: 200px;
@@ -12,16 +26,27 @@ html, body{
     border: 2px solid black;
 }
 
-.square{
+.square {
     width: 20px;
     height: 20px;
-    //background-color: blue;
 }
 
-.snake{
+.snake {
     background-color: green;
 }
 
-.apple{
-    nachground-color: blue;
+.apple {
+    background-color: red;
+    border-radius: 50%;
+}
+
+.message {
+    min-height: 18px;
+    margin: 10px 0;
+    font-weight: bold;
+    color: crimson;
+}
+
+.hint {
+    color: #666;
 }

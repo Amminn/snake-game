@@ -8,10 +8,14 @@
 </head>
 <body>
     <h1>Snake game</h1>
-    <button id="start">Start/Pause</button>
-    <h3>Score <span id="score"></span></h3>
+    <div class="hud">
+        <button id="start">Start</button>
+        <h3>Score <span id="score">0</span></h3>
+    </div>
+    <p id="message" class="message" aria-live="polite"></p>
     <div class="grid"></div>
-    
+    <p class="hint">Use the arrow keys to move</p>
+
     <script src="./index.js"></script>
 </body>
 </html>
