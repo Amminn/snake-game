@@ -8,18 +8,22 @@ const overlayBtn = document.getElementById('start')
 const pauseBtn = document.getElementById('pause')
 const scoreDisplay = document.getElementById('score')
 const bestDisplay = document.getElementById('best')
+const levelButtons = [...document.querySelectorAll('.level')]
 
 const GRID = 20
-const BASE_SPEED = 6.5 // cells per second
-const MAX_SPEED = 13
-const SPEED_STEP = 0.25
 const START_LENGTH = 4
+const LEVELS = {
+    easy: { startSpeed: 4.5, speedStep: 0.15, maxSpeed: 8 },
+    medium: { startSpeed: 6.5, speedStep: 0.25, maxSpeed: 13 },
+    hard: { startSpeed: 9, speedStep: 0.4, maxSpeed: 17 }
+}
 
 let boardPx = 560
 let CELL = boardPx / GRID
 let backgroundGradient = null
 let bodyGradient = null
 
+let currentLevel = 'medium'
 let state = 'ready' // 'ready' | 'running' | 'paused' | 'over'
 let score = 0
 let best = 0
@@ -31,9 +35,32 @@ let beatBest = false
 let lastTimestamp = 0
 
 try {
-    best = Number(localStorage.getItem('snake-best')) || 0
+    const savedLevel = localStorage.getItem('snake-level')
+    if (savedLevel && LEVELS[savedLevel]) currentLevel = savedLevel
 } catch (error) {
-    best = 0
+    /* storage unavailable - keep the default level */
+}
+
+best = loadBest(currentLevel)
+
+function levelConfig() {
+    return LEVELS[currentLevel]
+}
+
+function loadBest(level) {
+    try {
+        return Number(localStorage.getItem('snake-best-' + level)) || 0
+    } catch (error) {
+        return 0
+    }
+}
+
+function saveBest(level, value) {
+    try {
+        localStorage.setItem('snake-best-' + level, String(value))
+    } catch (error) {
+        /* storage unavailable - ignore */
+    }
 }
 
 /* ---------- Canvas sizing ---------- */
@@ -78,14 +105,14 @@ function resetBoard() {
         y: Math.floor(GRID / 2) + 0.5,
         dir: { x: 1, y: 0 },
         length: START_LENGTH,
-        speed: BASE_SPEED,
+        speed: levelConfig().startSpeed,
         trail: []
     }
     seedTrail()
     spawnApple()
     state = 'ready'
     updateScore()
-    updatePauseButton()
+    updateControls()
     showOverlay('ready')
 }
 
@@ -209,7 +236,7 @@ function hitsSelf() {
 function eatApple() {
     score++
     snake.length += 1
-    snake.speed = Math.min(MAX_SPEED, snake.speed + SPEED_STEP)
+    snake.speed = Math.min(levelConfig().maxSpeed, snake.speed + levelConfig().speedStep)
 
     spawnBurst()
     updateScore()
@@ -259,14 +286,14 @@ function play() {
     if (state === 'ready' || state === 'paused') {
         state = 'running'
         overlay.hidden = true
-        updatePauseButton()
+        updateControls()
     }
 }
 
 function pauseGame() {
     if (state !== 'running') return
     state = 'paused'
-    updatePauseButton()
+    updateControls()
     showOverlay('paused')
 }
 
@@ -285,14 +312,10 @@ function gameOver() {
     beatBest = score > best
     if (beatBest) {
         best = score
-        try {
-            localStorage.setItem('snake-best', String(best))
-        } catch (error) {
-            /* storage unavailable - ignore */
-        }
+        saveBest(currentLevel, best)
     }
     updateScore()
-    updatePauseButton()
+    updateControls()
     showOverlay('over')
 }
 
@@ -301,14 +324,10 @@ function winGame() {
     beatBest = score > best
     if (beatBest) {
         best = score
-        try {
-            localStorage.setItem('snake-best', String(best))
-        } catch (error) {
-            /* storage unavailable - ignore */
-        }
+        saveBest(currentLevel, best)
     }
     updateScore()
-    updatePauseButton()
+    updateControls()
     showOverlay('win')
 }
 
@@ -317,8 +336,38 @@ function updateScore() {
     bestDisplay.textContent = best
 }
 
-function updatePauseButton() {
-    pauseBtn.hidden = state !== 'running'
+function updateControls() {
+    pauseBtn.disabled = state !== 'running'
+
+    const locked = state === 'running' || state === 'paused'
+    for (const button of levelButtons) {
+        button.disabled = locked
+        const active = button.dataset.level === currentLevel
+        button.classList.toggle('is-active', active)
+        button.setAttribute('aria-pressed', String(active))
+    }
+}
+
+function setLevel(level) {
+    if (state === 'running' || state === 'paused') return
+    if (!LEVELS[level] || level === currentLevel) return
+
+    currentLevel = level
+    try {
+        localStorage.setItem('snake-level', currentLevel)
+    } catch (error) {
+        /* storage unavailable - ignore */
+    }
+
+    best = loadBest(currentLevel)
+
+    if (state === 'over') {
+        resetBoard()
+    } else {
+        if (snake) snake.speed = levelConfig().startSpeed
+        updateControls()
+        updateScore()
+    }
 }
 
 function showOverlay(kind) {
@@ -614,6 +663,10 @@ overlayBtn.addEventListener('click', () => {
 })
 
 pauseBtn.addEventListener('click', pauseGame)
+
+for (const button of levelButtons) {
+    button.addEventListener('click', () => setLevel(button.dataset.level))
+}
 
 let swipeStart = null
 canvas.addEventListener('pointerdown', (event) => {

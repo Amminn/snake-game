@@ -9,6 +9,12 @@
 </head>
 <body>
     <main class="game">
+        <div class="levels" role="group" aria-label="Difficulty">
+            <button class="level" data-level="easy" type="button">Easy</button>
+            <button class="level" data-level="medium" type="button">Medium</button>
+            <button class="level" data-level="hard" type="button">Hard</button>
+        </div>
+
         <header class="hud">
             <h1 class="brand">SNAKE</h1>
             <div class="stats">
@@ -20,8 +26,13 @@
                     <span class="label">Best</span>
                     <span class="value" id="best">0</span>
                 </div>
-                <button id="pause" class="pause-btn" type="button" hidden>Pause</button>
             </div>
+            <button id="pause" class="pause-btn" type="button" aria-label="Pause" title="Pause">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="6" y="5" width="4" height="14" rx="1.2"></rect>
+                    <rect x="14" y="5" width="4" height="14" rx="1.2"></rect>
+                </svg>
+            </button>
         </header>
 
         <div class="stage">

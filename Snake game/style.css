@@ -45,7 +45,54 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
+}
+
+/* ---------- Levels ---------- */
+
+.levels {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--panel);
+    backdrop-filter: blur(8px);
+}
+
+.level {
+    flex: 1;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: center;
+    cursor: pointer;
+    transition: color 0.15s, background 0.15s, opacity 0.15s, box-shadow 0.15s;
+}
+
+.level:hover:not(:disabled):not(.is-active) {
+    color: var(--text);
+    background: rgba(148, 163, 184, 0.08);
+}
+
+.level.is-active {
+    background: linear-gradient(135deg, #6ee7b7, #34d399);
+    color: #04120c;
+    font-weight: 800;
+    box-shadow: 0 6px 20px -8px rgba(52, 211, 153, 0.7);
+}
+
+.level:disabled {
+    cursor: default;
+    opacity: 0.5;
 }
 
 .brand {
@@ -63,6 +110,7 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
+    margin-left: auto;
 }
 
 .stat {
@@ -91,28 +139,37 @@ body {
 }
 
 .pause-btn {
-    padding: 10px 14px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
     border: 1px solid var(--border);
     border-radius: 12px;
     background: var(--panel);
     color: var(--text);
-    font: inherit;
-    font-weight: 600;
     cursor: pointer;
-    transition: background 0.2s, border-color 0.2s, transform 0.1s;
+    transition: background 0.2s, border-color 0.2s, opacity 0.2s, transform 0.1s;
 }
 
-.pause-btn:hover {
+.pause-btn svg {
+    width: 15px;
+    height: 15px;
+    fill: currentColor;
+}
+
+.pause-btn:hover:not(:disabled) {
     background: rgba(52, 211, 153, 0.12);
     border-color: rgba(52, 211, 153, 0.35);
 }
 
-.pause-btn:active {
+.pause-btn:active:not(:disabled) {
     transform: translateY(1px);
 }
 
-.pause-btn[hidden] {
-    display: none;
+.pause-btn:disabled {
+    cursor: default;
+    opacity: 0.3;
 }
 
 /* ---------- Board ---------- */
@@ -248,10 +305,6 @@ canvas {
     .stat {
         min-width: 54px;
         padding: 5px 9px;
-    }
-
-    .pause-btn {
-        padding: 8px 12px;
     }
 
     .overlay-title {
