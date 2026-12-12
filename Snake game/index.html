@@ -3,18 +3,43 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Snake game</title>
+    <meta name="theme-color" content="#05080f">
+    <title>Snake</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h1>Snake game</h1>
-    <div class="hud">
-        <button id="start">Start</button>
-        <h3>Score <span id="score">0</span></h3>
-    </div>
-    <p id="message" class="message" aria-live="polite"></p>
-    <div class="grid"></div>
-    <p class="hint">Use the arrow keys to move</p>
+    <main class="game">
+        <header class="hud">
+            <h1 class="brand">SNAKE</h1>
+            <div class="stats">
+                <div class="stat">
+                    <span class="label">Score</span>
+                    <span class="value" id="score">0</span>
+                </div>
+                <div class="stat">
+                    <span class="label">Best</span>
+                    <span class="value" id="best">0</span>
+                </div>
+                <button id="pause" class="pause-btn" type="button" hidden>Pause</button>
+            </div>
+        </header>
+
+        <div class="stage">
+            <canvas id="game" aria-label="Snake game board"></canvas>
+
+            <div id="overlay" class="overlay">
+                <div class="overlay-card">
+                    <p id="overlay-kicker" class="kicker">Ready?</p>
+                    <h2 id="overlay-title" class="overlay-title">SNAKE</h2>
+                    <p id="overlay-text" class="overlay-text">Eat the apples, grow longer, and don't bite yourself.</p>
+                    <button id="start" class="btn" type="button">Play</button>
+                    <p class="keys-hint">Arrows / WASD to move &middot; Space to pause</p>
+                </div>
+            </div>
+        </div>
+
+        <p class="foot">Eat apples, grow longer, don't bite yourself.</p>
+    </main>
 
     <script src="./index.js"></script>
 </body>

@@ -1,19 +1,20 @@
 # snake-game
 
-Classic snake game built with plain HTML, CSS and JavaScript.
+A modern take on the classic Snake game, built with plain HTML, CSS and JavaScript on `<canvas>`.
 
 ## Play
 
 Open `Snake game/index.html` in a browser.
 
-- Click **Start** to begin and **Pause** / **Resume** to toggle.
-- Use the arrow keys to move.
-- Eat the red apples to grow and speed up.
+- **Arrow keys / WASD** to steer, or **swipe** on touch screens
+- **Space / Escape / P** to pause and resume
+- Eat apples to grow longer and speed up. Don't hit the walls or yourself.
 
-## Fixed in the `enhancement` branch
+## Features
 
-- The apple is visible again (the CSS said `nachground-color` instead of `background-color`).
-- A new apple can no longer spawn under the snake.
-- The snake can no longer turn 180° into itself.
-- Start/Pause button actually pauses and resumes.
-- Game over and win messages, plus arrow keys no longer scroll the page.
+- Smooth 60fps movement - the snake glides continuously instead of jumping cell by cell
+- A proper snake head with eyes that follow the direction of travel, occasional tongue flicks, and a rounded glowing body
+- Glowing apple with a pulse, particle bursts when eaten, and a subtle animated feel
+- Score and best score (saved in `localStorage` when available)
+- Pause, game over and board-cleared states, keyboard and touch controls
+- Responsive dark UI with high-DPI canvas rendering
