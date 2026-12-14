@@ -33,6 +33,10 @@ const LEVELS = {
     medium: { startSpeed: 6.5, speedStep: 0.25, maxSpeed: 13 },
     hard: { startSpeed: 9, speedStep: 0.4, maxSpeed: 17 }
 }
+// Minimum distance in cells between two turns. Two taps in quick succession
+// (up then left) are spaced apart by this much, giving the corner a radius
+// instead of folding the head straight back into the neck.
+const MIN_TURN_DISTANCE = 1
 
 // Canvas size in CSS pixels and the size of one cell in pixels. Both are
 // recalculated by resize() whenever the board changes size.
@@ -50,6 +54,10 @@ let best = 0
 // The snake: head position, heading, body length, speed and the trail of
 // points it has travelled through (see the trail helpers below).
 let snake = null
+// Pending heading changes (see setDirection) and how far the head has moved
+// since the last one was applied.
+let directionQueue = []
+let distanceSinceTurn = MIN_TURN_DISTANCE
 // The apple position. Apples sit in the middle of a cell, hence the .5 values.
 let apple = { x: 10.5, y: 10.5 }
 // Short-lived particles created when an apple is eaten.
@@ -139,6 +147,8 @@ function resetBoard() {
     particles = []
     shake = 0
     beatBest = false
+    directionQueue = []
+    distanceSinceTurn = MIN_TURN_DISTANCE
     snake = {
         x: Math.floor(GRID / 2) + 0.5,
         y: Math.floor(GRID / 2) + 0.5,
@@ -269,9 +279,17 @@ function pointBehind(distance) {
 // Advance the game by dt seconds. The main loop keeps dt small and only calls
 // this while the game is actually running.
 function update(dt) {
+    // Take the next queued turn once the head has moved far enough since the
+    // previous one. Turns happen at the start of a frame, before the move.
+    if (directionQueue.length > 0 && distanceSinceTurn >= MIN_TURN_DISTANCE) {
+        applyQueuedDirection()
+    }
+
     // Move the head along its heading. Distance = speed (cells/s) * time (s).
-    snake.x += snake.dir.x * snake.speed * dt
-    snake.y += snake.dir.y * snake.speed * dt
+    const step = snake.speed * dt
+    snake.x += snake.dir.x * step
+    snake.y += snake.dir.y * step
+    distanceSinceTurn += step
 
     // Store the new position so the body has a path to follow.
     appendTrailPoint()
@@ -731,13 +749,31 @@ function drawParticles() {
 
 /* ---------- Input ---------- */
 
-// Change the snake's heading. 180-degree turns are ignored because they would
-// send the head straight into its own neck.
+// Apply the oldest queued turn and restart the distance counter.
+function applyQueuedDirection() {
+    const next = directionQueue.shift()
+    snake.dir.x = next.x
+    snake.dir.y = next.y
+    distanceSinceTurn = 0
+}
+
+// Queue a heading change. Repeats and 180-degree turns are ignored because
+// they would send the head straight into its own neck. The change is applied
+// by update() once enough distance has been travelled (see MIN_TURN_DISTANCE).
 function setDirection(x, y) {
     if (state !== 'running') return
-    if (x === -snake.dir.x && y === -snake.dir.y) return
-    snake.dir.x = x
-    snake.dir.y = y
+
+    // Compare against the newest pending direction, not the current heading,
+    // so a fast up-then-left sequence queues both turns in the right order.
+    const last = directionQueue.length > 0
+        ? directionQueue[directionQueue.length - 1]
+        : snake.dir
+
+    if (x === last.x && y === last.y) return
+    if (x === -last.x && y === -last.y) return
+    if (directionQueue.length >= 2) return
+
+    directionQueue.push({ x, y })
 }
 
 // Keyboard controls: Space / Escape / P toggle pause, arrows or WASD steer.
