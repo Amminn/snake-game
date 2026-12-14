@@ -743,20 +743,23 @@ function setDirection(x, y) {
 // Keyboard controls: Space / Escape / P toggle pause, arrows or WASD steer.
 document.addEventListener('keydown', (event) => {
     const key = event.key
+    const code = event.code
 
-    if (key === ' ' || key === 'Escape' || key === 'p' || key === 'P') {
+    if (key === ' ' || key === 'Escape' || code === 'KeyP' || key === 'p' || key === 'P') {
         event.preventDefault()
         togglePause()
         return
     }
 
-    // Translate the pressed key into a direction vector.
+    // Translate the pressed key into a direction vector. WASD is matched by
+    // physical position (code) first; the letter check keeps browsers that do
+    // not report a code working.
     let x = 0
     let y = 0
-    if (key === 'ArrowUp' || key === 'w' || key === 'W') y = -1
-    else if (key === 'ArrowDown' || key === 's' || key === 'S') y = 1
-    else if (key === 'ArrowLeft' || key === 'a' || key === 'A') x = -1
-    else if (key === 'ArrowRight' || key === 'd' || key === 'D') x = 1
+    if (key === 'ArrowUp' || code === 'KeyW' || key === 'w' || key === 'W') y = -1
+    else if (key === 'ArrowDown' || code === 'KeyS' || key === 's' || key === 'S') y = 1
+    else if (key === 'ArrowLeft' || code === 'KeyA' || key === 'a' || key === 'A') x = -1
+    else if (key === 'ArrowRight' || code === 'KeyD' || key === 'd' || key === 'D') x = 1
     else return
 
     // Stop the arrow keys from scrolling the page.
