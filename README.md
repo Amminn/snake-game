@@ -21,5 +21,6 @@ You can also run it locally: open `index.html` in any modern browser.
 ## Controls
 
 - **Arrow keys / WASD** — steer
+- **Enter** — start the game or play again
 - **Space / Escape / P** — pause or resume
 - **Swipe** — steer on touch screens

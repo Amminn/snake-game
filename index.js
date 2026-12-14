@@ -485,7 +485,7 @@ function showOverlay(kind) {
     } else if (kind === 'paused') {
         overlayKicker.textContent = 'Paused'
         overlayTitle.textContent = `Score ${score}`
-        overlayText.textContent = 'Press Space, Escape or Resume to keep going.'
+        overlayText.textContent = 'Press Space, Escape or Enter to keep going.'
         overlayBtn.textContent = 'Resume'
     } else if (kind === 'over') {
         overlayKicker.textContent = 'Game over'
@@ -776,10 +776,28 @@ function setDirection(x, y) {
     directionQueue.push({ x, y })
 }
 
-// Keyboard controls: Space / Escape / P toggle pause, arrows or WASD steer.
+// Keyboard controls: Enter starts, resumes or replays, Space / Escape / P
+// toggle pause, arrows or WASD steer. WASD is read from event.code (the
+// physical key position) so it keeps working on non-English keyboard layouts.
 document.addEventListener('keydown', (event) => {
     const key = event.key
     const code = event.code
+
+    // Space / Enter on a focused button should press that button, not the
+    // game. Mouse users get focus moved off the button by its click handler.
+    if ((key === ' ' || key === 'Enter') &&
+        event.target instanceof Element && event.target.closest('button')) {
+        return
+    }
+
+    // Enter is a shortcut for the overlay button: Play, Resume, Play again.
+    if (key === 'Enter') {
+        if (state !== 'running') {
+            event.preventDefault()
+            play()
+        }
+        return
+    }
 
     if (key === ' ' || key === 'Escape' || code === 'KeyP' || key === 'p' || key === 'P') {
         event.preventDefault()
@@ -810,11 +828,17 @@ overlayBtn.addEventListener('click', () => {
 })
 
 // The pause icon in the HUD.
-pauseBtn.addEventListener('click', pauseGame)
+pauseBtn.addEventListener('click', () => {
+    pauseGame()
+    pauseBtn.blur()
+})
 
 // Difficulty tabs.
 for (const button of levelButtons) {
-    button.addEventListener('click', () => setLevel(button.dataset.level))
+    button.addEventListener('click', () => {
+        setLevel(button.dataset.level)
+        button.blur()
+    })
 }
 
 // Swipe support for touch screens (and dragging with a mouse). We remember
